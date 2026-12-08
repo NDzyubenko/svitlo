@@ -1,0 +1,52 @@
+name: LOE bot
+
+on:
+  schedule:
+    # раз в 10 минут (GitHub может запускать с опозданием на несколько минут — это нормально)
+    # если репозиторий приватный — поставь "*/30 * * * *", иначе не влезешь в бесплатные 2000 минут
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check — обычная проверка, now — прислать текущий график прямо сейчас"
+        default: "now"
+        type: choice
+        options: [now, check]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: loe-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Проверить график
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LOE_GROUP: "6.2"
+          DAILY_HOUR: "7"
+          MODE: ${{ inputs.mode || 'check' }}
+        run: python loe_bot.py
+
+      - name: Сохранить state.json
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain state.json)" ]; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            git commit -m "state: $(date -u +%FT%TZ)"
+            git push
+          fi
