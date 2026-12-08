@@ -13,8 +13,8 @@ on:
         type: choice
         options: [now, check]
 
-permissions:
-  contents: write
+# по умолчанию токену workflow не даём ничего, права выдаём точечно на job
+permissions: {}
 
 concurrency:
   group: loe-bot
@@ -24,21 +24,23 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write   # только чтобы закоммитить state.json
     steps:
-      - uses: actions/checkout@v4
+      # экшен закреплён на конкретном коммите (v6.1.0), а не на плавающем теге:
+      # если кто-то перепишет тег, к тебе это не приедет
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # setup-python не нужен: python3 уже есть на ubuntu-latest — минус один чужой экшен
 
       - name: Проверить график
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          LOE_GROUP: "6.2"
+          LOE_GROUP: "6.1"
           DAILY_HOUR: "7"
           MODE: ${{ inputs.mode || 'check' }}
-        run: python loe_bot.py
+        run: python3 loe_bot.py
 
       - name: Сохранить state.json
         if: always()
