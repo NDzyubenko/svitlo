@@ -13,7 +13,7 @@
 Переменные окружения:
   TELEGRAM_BOT_TOKEN  — токен от @BotFather (обязательно)
   TELEGRAM_CHAT_ID    — куда слать (обязательно)
-  LOE_GROUP           — группа, по умолчанию 6.2
+  LOE_GROUP           — группа, по умолчанию 6.1
   DAILY_HOUR          — час ежедневной сводки по Киеву, по умолчанию 7
   STATE_FILE          — путь к файлу состояния, по умолчанию state.json
   MODE                — "check" (по умолчанию) или "now" (прислать текущий график прямо сейчас)
@@ -262,7 +262,7 @@ def main() -> int:
     if not token or not chat_id:
         print("Нужны TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID", file=sys.stderr)
         return 2
-    group = os.environ.get("LOE_GROUP", "6.2").strip()
+    group = os.environ.get("LOE_GROUP", "6.1").strip()
     daily_hour = int(os.environ.get("DAILY_HOUR", "7"))
     state_file = os.environ.get("STATE_FILE", "state.json")
     mode = os.environ.get("MODE", "check").strip() or "check"
