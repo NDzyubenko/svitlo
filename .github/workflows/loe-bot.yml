@@ -2,9 +2,9 @@ name: LOE bot
 
 on:
   schedule:
-    # раз в 10 минут (GitHub может запускать с опозданием на несколько минут — это нормально)
-    # если репозиторий приватный — поставь "*/30 * * * *", иначе не влезешь в бесплатные 2000 минут
-    - cron: "*/10 * * * *"
+    # основной будильник — cron-job.org (раз в 10 минут через workflow_dispatch),
+    # а крон GitHub — только подстраховка раз в час
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -30,6 +30,8 @@ jobs:
       # экшен закреплён на конкретном коммите (v6.1.0), а не на плавающем теге:
       # если кто-то перепишет тег, к тебе это не приедет
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main   # свежий main, а не коммит на момент постановки в очередь — иначе возможны дубли
 
       # setup-python не нужен: python3 уже есть на ubuntu-latest — минус один чужой экшен
 
@@ -50,5 +52,6 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add state.json
             git commit -m "state: $(date -u +%FT%TZ)"
+            git pull --rebase origin main
             git push
           fi
