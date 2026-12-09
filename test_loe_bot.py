@@ -42,6 +42,38 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(parse_schedules(p, "6.2")[TODAY]["text"], "Електроенергія є.")
 
 
+class FetchTest(unittest.TestCase):
+    def test_tomorrow_from_direct_item_even_if_missing_in_list(self):
+        import loe_bot
+        today = item("Today", TODAY, "11:44", {"6.1": "Електроенергії немає з 13:00 до 17:30."})
+        tomorrow = item("Tomorrow", TOMORROW, "22:50", {"6.1": "Електроенергії немає з 09:00 до 12:00."})
+        urls = {loe_bot.ITEM_URLS[0]: today, loe_bot.ITEM_URLS[1]: tomorrow, loe_bot.API_URL: payload(today)}
+        orig = loe_bot.fetch_json
+        loe_bot.fetch_json = lambda u, tries=3: urls[u]
+        try:
+            self.assertEqual(sorted(loe_bot.fetch_schedules("6.1")), [TODAY, TOMORROW])
+        finally:
+            loe_bot.fetch_json = orig
+
+    def test_fallback_to_list_when_item_fails(self):
+        import loe_bot
+        today = item("Today", TODAY, "11:44", {"6.1": "Електроенергії немає з 13:00 до 17:30."})
+        def fake(u, tries=3):
+            if u == loe_bot.API_URL:
+                return payload(today)
+            raise RuntimeError("HTTP Error 404")
+        orig = loe_bot.fetch_json
+        loe_bot.fetch_json = fake
+        try:
+            self.assertEqual(list(loe_bot.fetch_schedules("6.1")), [TODAY])
+        finally:
+            loe_bot.fetch_json = orig
+
+    def test_empty_tomorrow_item_is_ignored(self):
+        import loe_bot
+        self.assertEqual(loe_bot.parse_schedules({"id": 256, "name": "Tomorrow", "rawHtml": ""}, "6.1"), {})
+
+
 class DecideTest(unittest.TestCase):
     def sched(self, today=None, tomorrow=None):
         s = {}

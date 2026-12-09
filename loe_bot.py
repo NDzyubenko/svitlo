@@ -34,6 +34,12 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 API_URL = "https://api.loe.lviv.ua/api/menus?page=1&type=photo-grafic"
+# Сегодня/Завтра отдельными маленькими запросами — в общем списке «Завтра» иногда не видно,
+# а весь список весит ~2 МБ из-за архива. Общий список остаётся запасным вариантом.
+ITEM_URLS = [
+    "https://api.loe.lviv.ua/api/menu_items/238",  # Today
+    "https://api.loe.lviv.ua/api/menu_items/256",  # Tomorrow
+]
 SITE_URL = "https://poweron.loe.lviv.ua/"
 KYIV = ZoneInfo("Europe/Kyiv")
 USER_AGENT = (
@@ -71,6 +77,8 @@ def group_line(lines: list[str], group: str) -> str | None:
 
 def extract_menu_items(payload) -> list[dict]:
     """Достаёт menuItems верхнего уровня (Today/Tomorrow). Архив лежит в children — его не трогаем."""
+    if isinstance(payload, dict) and "rawHtml" in payload:  # одиночный menu_item
+        return [payload]
     if isinstance(payload, dict):
         menus = payload.get("hydra:member") or payload.get("member") or [payload]
     elif isinstance(payload, list):
@@ -173,6 +181,23 @@ def fetch_json(url: str, tries: int = 3):
     raise RuntimeError(f"Не удалось получить график: {last}")
 
 
+def fetch_schedules(group: str) -> dict[str, dict]:
+    """Сначала отдельные «Сегодня»/«Завтра», общий список — если что-то из них не ответило."""
+    schedules: dict[str, dict] = {}
+    failed = False
+    for url in ITEM_URLS:
+        try:
+            schedules.update(parse_schedules(fetch_json(url, tries=2), group))
+        except Exception as e:  # noqa: BLE001
+            print(f"{url}: {e}", file=sys.stderr)
+            failed = True
+    if failed or not schedules:
+        merged = parse_schedules(fetch_json(API_URL), group)
+        merged.update(schedules)
+        schedules = merged
+    return schedules
+
+
 def send_telegram(token: str, chat_id: str, text: str) -> None:
     data = urllib.parse.urlencode({
         "chat_id": chat_id,
@@ -271,8 +296,7 @@ def main() -> int:
     now = datetime.now(KYIV)
 
     try:
-        payload = fetch_json(API_URL)
-        schedules = parse_schedules(payload, group)
+        schedules = fetch_schedules(group)
     except Exception as e:  # noqa: BLE001
         print(f"ОШИБКА: {e}", file=sys.stderr)
         # предупреждаем один раз за серию ошибок, а не каждые 10 минут
